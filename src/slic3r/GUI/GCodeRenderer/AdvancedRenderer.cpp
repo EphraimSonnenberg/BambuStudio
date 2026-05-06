@@ -8,7 +8,7 @@
 #include "slic3r/GUI/IMSlider.hpp"
 #include "slic3r/GUI/MainFrame.hpp"
 #include "slic3r/GUI/Plater.hpp"
-#include <GL/glew.h>
+#include <glad/gl.h>
 #include <algorithm>
 #include <boost/nowide/cstdio.hpp>
 #include <cmath>

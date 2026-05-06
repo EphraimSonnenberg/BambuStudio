@@ -57,7 +57,7 @@
 #ifdef __APPLE__
 #include "libslic3r/MacUtils.hpp"
 #endif
-#include <GL/glew.h>
+#include <glad/gl.h>
 
 #include <wx/glcanvas.h>
 #include <wx/bitmap.h>

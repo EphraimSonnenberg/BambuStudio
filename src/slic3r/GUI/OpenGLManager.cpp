@@ -8,7 +8,7 @@
 #include "libslic3r/Platform.hpp"
 #include "slic3r/GUI/GLTexture.hpp"
 
-#include <GL/glew.h>
+#include <glad/gl.h>
 
 #include <boost/algorithm/string/split.hpp>
 #include <boost/algorithm/string/classification.hpp>
@@ -18,11 +18,15 @@
 #include "libslic3r/Log.hpp"
 
 #ifdef __APPLE__
-// Part of hack to remove crash when closing the application on OSX 10.9.5 when building against newer wxWidgets
-#include <wx/platinfo.h>
-
 #include "../Utils/MacDarkMode.hpp"
 #endif // __APPLE__
+
+#ifdef __WXGTK__
+#include "LinuxDisplayBackend.hpp"
+#ifdef wxHAS_EGL
+#include <EGL/egl.h>
+#endif
+#endif
 
 #define BBS_GL_EXTENSION_FUNC(_func) (OpenGLManager::get_framebuffers_type() == OpenGLManager::EFramebufferType::Ext ? _func ## EXT : _func)
 #define BBS_GL_EXTENSION_PARAMETER(_param) OpenGLManager::get_framebuffers_type() == OpenGLManager::EFramebufferType::Ext ? _param ## _EXT : _param
@@ -217,7 +221,7 @@ void OpenGLManager::GLInfo::detect() const
     if (Slic3r::total_physical_memory() / (1024 * 1024 * 1024) < 6)
         *max_tex_size /= 2;
 
-    if (GLEW_EXT_texture_filter_anisotropic) {
+    if (GLAD_GL_EXT_texture_filter_anisotropic) {
         float* max_anisotropy = const_cast<float*>(&m_max_anisotropy);
         glsafe(::glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, max_anisotropy));
     }
@@ -321,10 +325,6 @@ OpenGLManager::EFramebufferType OpenGLManager::s_framebuffers_type = OpenGLManag
 bool OpenGLManager::s_b_initialized = false;
 ColorRGBA OpenGLManager::s_cut_plane_color = {1.0f, 0.37f, 0.0f, 1.0f};
 bool      OpenGLManager::s_cancle_glmultidraw             = false;
-#ifdef __APPLE__
-// Part of hack to remove crash when closing the application on OSX 10.9.5 when building against newer wxWidgets
-OpenGLManager::OSInfo OpenGLManager::s_os_info;
-#endif // __APPLE__
 
 OpenGLManager::OpenGLManager()
 {
@@ -337,17 +337,8 @@ OpenGLManager::~OpenGLManager()
     m_shaders_manager.shutdown();
     m_name_to_framebuffer.clear();
 
-#ifdef __APPLE__
-    // This is an ugly hack needed to solve the crash happening when closing the application on OSX 10.9.5 with newer wxWidgets
-    // The crash is triggered inside wxGLContext destructor
-    if (s_os_info.major != 10 || s_os_info.minor != 9 || s_os_info.micro != 5)
-    {
-#endif //__APPLE__
-        if (m_context != nullptr)
-            delete m_context;
-#ifdef __APPLE__
-    }
-#endif //__APPLE__
+    if (m_context != nullptr)
+        delete m_context;
 }
 
 bool OpenGLManager::init()
@@ -362,15 +353,27 @@ bool OpenGLManager::init()
 bool OpenGLManager::init_gl(bool popup_error)
 {
     if (!m_gl_initialized) {
-        glewExperimental = GL_TRUE;
-        GLenum result = glewInit();
-        if (result != GLEW_OK) {
-            BOOST_LOG_TRIVIAL(error) << "Unable to init glew library";
+        int version = 0;
+#if defined(__WXGTK__) && defined(wxHAS_EGL)
+        if (Slic3r::GUI::is_running_on_wayland()) {
+            // On EGL/Wayland, gladLoaderLoadGL() dlopen's libGL.so then
+            // immediately dlclose's it. Since nothing else holds libGL.so
+            // open (unlike GLX where the context keeps it loaded), the
+            // library gets unmapped and all function pointers become invalid.
+            // Use eglGetProcAddress directly to avoid this.
+            version = gladLoadGL((GLADloadfunc)eglGetProcAddress);
+        } else
+#endif
+        {
+            version = gladLoaderLoadGL();
+        }
+        if (version == 0) {
+            BOOST_LOG_TRIVIAL(error) << "Unable to init GLAD OpenGL loader";
             return false;
         }
-	//BOOST_LOG_TRIVIAL(info) << "glewInit Success."<< std::endl;
+        BOOST_LOG_TRIVIAL(info) << "GLAD loaded OpenGL " << GLAD_VERSION_MAJOR(version) << "." << GLAD_VERSION_MINOR(version);
         m_gl_initialized = true;
-        if (GLEW_EXT_texture_compression_s3tc)
+        if (GLAD_GL_EXT_texture_compression_s3tc)
             s_compressed_textures_supported = true;
         else
             s_compressed_textures_supported = false;
@@ -381,11 +384,11 @@ bool OpenGLManager::init_gl(bool popup_error)
             s_framebuffers_type = EFramebufferType::Supported;
             BOOST_LOG_TRIVIAL(info) << "Opengl version >= 30, FrameBuffer normal." << std::endl;
         }
-        else if (GLEW_ARB_framebuffer_object) {
+        else if (GLAD_GL_ARB_framebuffer_object) {
             s_framebuffers_type = EFramebufferType::Arb;
             BOOST_LOG_TRIVIAL(info) << "Found Framebuffer Type ARB."<< std::endl;
         }
-        else if (GLEW_EXT_framebuffer_object) {
+        else if (GLAD_GL_EXT_framebuffer_object) {
             BOOST_LOG_TRIVIAL(info) << "Found Framebuffer Type Ext."<< std::endl;
             s_framebuffers_type = EFramebufferType::Ext;
         }
@@ -401,9 +404,10 @@ bool OpenGLManager::init_gl(bool popup_error)
             m_vao_type = EVAOType::Apple;
         }
 #endif
-        else if (GLEW_ARB_vertex_array_object) {
-            m_vao_type = EVAOType::Arb;
-        }
+        // GLAD2 build does not include the ARB_vertex_array_object flag
+        // (only ARB_framebuffer_object and EXT_* are generated). For pre-GL 3.0
+        // we have no usable fallback here; the EVAOType::Arb branch is dead
+        // on this build. VAO is core in GL 3.0+ which is what we target.
 
         bool valid_version = s_gl_info.is_version_greater_or_equal_to(2, 0);
         if (!valid_version) {
@@ -468,13 +472,6 @@ wxGLContext* OpenGLManager::init_glcontext(wxGLCanvas& canvas)
 {
     if (m_context == nullptr) {
         m_context = new wxGLContext(&canvas);
-
-#ifdef __APPLE__
-        // Part of hack to remove crash when closing the application on OSX 10.9.5 when building against newer wxWidgets
-        s_os_info.major = wxPlatformInfo::Get().GetOSMajorVersion();
-        s_os_info.minor = wxPlatformInfo::Get().GetOSMinorVersion();
-        s_os_info.micro = wxPlatformInfo::Get().GetOSMicroVersion();
-#endif //__APPLE__
     }
     return m_context;
 }
@@ -733,7 +730,7 @@ void OpenGLManager::blit_framebuffer(const std::string& source, const std::strin
         return;
     }
     if (s_back_frame == source) {
-        glsafe(BBS_GL_EXTENSION_FUNC(::glBindFramebuffer)(BBS_GL_EXTENSION_PARAMETER(GL_READ_FRAMEBUFFER), 0));
+        glsafe(::glBindFramebuffer(GL_READ_FRAMEBUFFER, 0));
     }
     else
     {
@@ -742,11 +739,11 @@ void OpenGLManager::blit_framebuffer(const std::string& source, const std::strin
             return;
         }
         const uint32_t source_id = iter->second->get_gl_id();
-        glsafe(BBS_GL_EXTENSION_FUNC(::glBindFramebuffer)(BBS_GL_EXTENSION_PARAMETER(GL_READ_FRAMEBUFFER), source_id));
+        glsafe(::glBindFramebuffer(GL_READ_FRAMEBUFFER, source_id));
     }
 
     if (s_back_frame == target) {
-        glsafe(BBS_GL_EXTENSION_FUNC(::glBindFramebuffer)(BBS_GL_EXTENSION_PARAMETER(GL_DRAW_FRAMEBUFFER), 0));
+        glsafe(::glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0));
     }
     else
     {
@@ -755,7 +752,7 @@ void OpenGLManager::blit_framebuffer(const std::string& source, const std::strin
             return;
         }
         const uint32_t target_id = iter->second->get_gl_id();
-        glsafe(BBS_GL_EXTENSION_FUNC(::glBindFramebuffer)(BBS_GL_EXTENSION_PARAMETER(GL_DRAW_FRAMEBUFFER), target_id));
+        glsafe(::glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target_id));
     }
 
     glsafe(::glBlitFramebuffer(0, 0, m_viewport_width, m_viewport_height, 0, 0, m_viewport_width, m_viewport_height, GL_COLOR_BUFFER_BIT, GL_LINEAR));
@@ -865,7 +862,10 @@ wxGLCanvas* OpenGLManager::create_wxglcanvas(wxWindow& parent, EMSAAType msaa_ty
     if (! can_multisample())
         attribList[12] = 0;
 
-    return new wxGLCanvas(&parent, wxID_ANY, attribList, wxDefaultPosition, wxDefaultSize, wxWANTS_CHARS);
+    wxGLCanvas* canvas = new wxGLCanvas(&parent, wxID_ANY, attribList, wxDefaultPosition, wxDefaultSize, wxWANTS_CHARS);
+    // The GL canvas paints its entire surface, so background erasing is unnecessary.
+    canvas->SetBackgroundStyle(wxBG_STYLE_PAINT);
+    return canvas;
 }
 
 void OpenGLManager::set_cut_plane_color(ColorRGBA color) {
@@ -1022,7 +1022,7 @@ uint32_t OpenGLManager::get_format_size(ETextureFormat format)
 
 uint32_t OpenGLManager::get_target(ESamplerType t_sampler_type)
 {
-    GLenum target = GLU_INVALID_ENUM;
+    GLenum target = GL_INVALID_ENUM;
     switch (t_sampler_type)
     {
     case ESamplerType::Sampler2D:
@@ -1042,6 +1042,18 @@ void OpenGLManager::detect_multisample(int* attribList)
 {
     int wxVersion = wxMAJOR_VERSION * 10000 + wxMINOR_VERSION * 100 + wxRELEASE_NUMBER;
     bool enable_multisample = wxVersion >= 30003;
+#if defined(__WXGTK__)
+    // On Wayland, wxGLCanvas::IsDisplaySupported() requires the EGL backend.
+    // If wxWidgets was built without EGL, the GLX backend will crash trying
+    // to access a non-existent X11 display. Disable multisample in that case.
+    if (Slic3r::GUI::is_running_on_wayland()) {
+#if !defined(wxHAS_EGL) || !wxHAS_EGL
+        BOOST_LOG_TRIVIAL(warning) << "Wayland without EGL: disabling multisample detection";
+        s_multisample = EMultisampleState::Disabled;
+        return;
+#endif
+    }
+#endif
     s_multisample =
         enable_multisample &&
         // Disable multi-sampling on ChromeOS, as the OpenGL virtualization swaps Red/Blue channels with multi-sampling enabled,
@@ -1248,7 +1260,7 @@ void FrameBuffer::create_msaa_fbo()
     glsafe(BBS_GL_EXTENSION_FUNC(::glGenRenderbuffers)(2, m_msaa_back_buffer_rbos));
 
     glsafe(BBS_GL_EXTENSION_FUNC(::glBindRenderbuffer)(BBS_GL_EXTENSION_PARAMETER(GL_RENDERBUFFER), m_msaa_back_buffer_rbos[0]));
-    glsafe(BBS_GL_EXTENSION_FUNC(::glRenderbufferStorageMultisample)(BBS_GL_EXTENSION_PARAMETER(GL_RENDERBUFFER), m_msaa, GL_RGBA8, m_width, m_height));
+    glsafe(::glRenderbufferStorageMultisample(GL_RENDERBUFFER, m_msaa, GL_RGBA8, m_width, m_height));
 
     glsafe(BBS_GL_EXTENSION_FUNC(::glBindRenderbuffer)(BBS_GL_EXTENSION_PARAMETER(GL_RENDERBUFFER), m_msaa_back_buffer_rbos[1]));
     glsafe(::glRenderbufferStorageMultisample(BBS_GL_EXTENSION_PARAMETER(GL_RENDERBUFFER), m_msaa, GL_DEPTH24_STENCIL8, m_width, m_height));
@@ -1324,8 +1336,8 @@ void FrameBuffer::resolve()
 
     glsafe(::glDisable(GL_SCISSOR_TEST));
 
-    glsafe(BBS_GL_EXTENSION_FUNC(::glBindFramebuffer)(BBS_GL_EXTENSION_PARAMETER(GL_READ_FRAMEBUFFER), m_gl_id_for_back_fbo));
-    glsafe(BBS_GL_EXTENSION_FUNC(::glBindFramebuffer)(BBS_GL_EXTENSION_PARAMETER(GL_DRAW_FRAMEBUFFER), m_gl_id));
+    glsafe(::glBindFramebuffer(GL_READ_FRAMEBUFFER, m_gl_id_for_back_fbo));
+    glsafe(::glBindFramebuffer(GL_DRAW_FRAMEBUFFER, m_gl_id));
 
     if (EBlitOptionType::Color & m_blit_option_type) {
         glsafe(::glBlitFramebuffer(0, 0, m_width, m_height, 0, 0, m_width, m_height, GL_COLOR_BUFFER_BIT, GL_NEAREST));

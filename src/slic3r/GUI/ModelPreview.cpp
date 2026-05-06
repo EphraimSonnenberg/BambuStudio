@@ -1,4 +1,4 @@
-#include <GL/glew.h> // must precede any gl.h
+#include <glad/gl.h> // must precede any gl.h
 
 #include <algorithm>
 #include <array>

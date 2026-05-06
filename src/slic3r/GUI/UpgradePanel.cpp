@@ -141,7 +141,7 @@ MachineInfoPanel::MachineInfoPanel(wxWindow* parent, wxWindowID id, const wxPoin
     m_staticText_sn = new wxStaticText(this, wxID_ANY, _L("Serial:"), wxDefaultPosition, wxDefaultSize, 0);
     m_staticText_sn->Wrap(-1);
     m_staticText_sn->SetFont(Label::Head_14);
-    m_ota_info_sizer->Add(m_staticText_sn, 0, wxALIGN_RIGHT | wxALL | wxEXPAND, FromDIP(5));
+    m_ota_info_sizer->Add(m_staticText_sn, 0, wxALL | wxEXPAND, FromDIP(5));
 
     m_staticText_sn_val = new wxStaticText(this, wxID_ANY, "-", wxDefaultPosition, wxDefaultSize, 0);
     m_staticText_sn_val->Wrap(-1);
@@ -723,7 +723,7 @@ void MachineInfoPanel::createExtinguishWidgets(wxBoxSizer* main_left_sizer)
 
     m_extinguish_sizer = new wxBoxSizer(wxHORIZONTAL);
     m_extinguish_sizer->Add(m_extinguish_img, 0, wxALIGN_TOP | wxALL, FromDIP(5));
-    m_extinguish_sizer->Add(panel_extinguish, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL, 0);
+    m_extinguish_sizer->Add(panel_extinguish, 1, wxEXPAND, 0);
 
     main_left_sizer->Add(m_extinguish_sizer, 0, wxEXPAND, 0);
 }

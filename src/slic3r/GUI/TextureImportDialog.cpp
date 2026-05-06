@@ -1,4 +1,4 @@
-#include <GL/glew.h>
+#include <glad/gl.h>
 
 #include "TextureImportDialog.hpp"
 #include "TextureImportPopupDismiss.hpp"
@@ -4569,11 +4569,10 @@ void TexturePreviewCanvas::ensure_gl_ready()
 {
     if (m_gl_initialized) return;
 
-    glewExperimental = GL_TRUE;
-    GLenum err = glewInit();
-    if (err != GLEW_OK) {
-        BOOST_LOG_TRIVIAL(error) << "TexturePreviewCanvas: glewInit failed: "
-                                 << glewGetErrorString(err);
+    // GLAD's function pointers are process-wide; init_opengl() loads them once
+    // (via EGL on native Wayland, GLX otherwise) and is a no-op afterwards.
+    if (!wxGetApp().init_opengl()) {
+        BOOST_LOG_TRIVIAL(error) << "TexturePreviewCanvas: OpenGL loader init failed";
         return;
     }
     while (glGetError() != GL_NO_ERROR) {}

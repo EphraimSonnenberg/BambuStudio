@@ -8,7 +8,7 @@
 #include "libslic3r/Geometry.hpp"
 #include "libslic3r/Model.hpp"
 
-#include <GL/glew.h>
+#include <glad/gl.h>
 
 #include <limits>
 

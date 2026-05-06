@@ -1093,7 +1093,7 @@ wxBoxSizer* AMSDryCtrWin::create_guide_info_filament(wxPanel* parent)
 
     m_ams_filament_panel = new AMSFilamentPanel(parent, "");
 
-    filament_section->Add(m_ams_filament_panel, 0, wxEXPAND | wxALL | wxALIGN_CENTER_HORIZONTAL, FromDIP(5));
+    filament_section->Add(m_ams_filament_panel, 0, wxEXPAND | wxALL, FromDIP(5));
 
     return filament_section;
 }

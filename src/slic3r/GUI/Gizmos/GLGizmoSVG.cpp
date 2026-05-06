@@ -35,7 +35,7 @@
 #include <wx/display.h> // detection of change DPI
 
 
-#include <GL/glew.h>
+#include <glad/gl.h>
 
 #include <algorithm>
 #include <wx/utils.h>

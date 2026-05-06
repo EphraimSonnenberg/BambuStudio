@@ -1032,7 +1032,7 @@ void AmsMapingPopup::msw_rescale()
         sizer_split_ams->Add(0, 0, 0, wxEXPAND, 0);
         sizer_split_ams->Add(ams_title_text, 0, wxALIGN_CENTER, 0);
     }
-    sizer_split_ams->Add(m_split_left_line, 1, wxALIGN_CENTER_VERTICAL | wxEXPAND, 0);
+    sizer_split_ams->Add(m_split_left_line, 1, wxEXPAND, 0);
     return sizer_split_ams;
  }
 

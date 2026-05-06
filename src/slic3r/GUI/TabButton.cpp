@@ -45,7 +45,7 @@ TabButton::TabButton(wxWindow *parent, wxString text, ScalableBitmap &bmp, long 
 bool TabButton::Create(wxWindow *parent, wxString text, ScalableBitmap &bmp, long style, int iconSize)
 {
     StaticBox::Create(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, style);
-    state_handler.attach({&text_color, &border_color});
+    state_handler.attach(std::vector<StateColor const*>{&text_color, &border_color});
     state_handler.update_binds();
     //BBS set default font
     SetFont(Label::Body_14);

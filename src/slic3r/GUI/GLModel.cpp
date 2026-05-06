@@ -13,7 +13,7 @@
 #include <boost/filesystem/operations.hpp>
 #include <boost/algorithm/string/predicate.hpp>
 
-#include <GL/glew.h>
+#include <glad/gl.h>
 #include "libslic3r/Log.hpp"
 
 namespace Slic3r {
