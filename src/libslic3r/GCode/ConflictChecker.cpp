@@ -224,22 +224,20 @@ ConflictComputeOpt ConflictChecker::find_inter_of_lines(const LineWithIDs &lines
 ConflictResultOpt ConflictChecker::find_inter_of_lines_in_diff_objs(PrintObjectPtrs                      objs,
                                                                     std::optional<const FakeWipeTower *> wtdptr) // find the first intersection point of lines in different objects
 {
-    if (objs.size() <= 1 && !wtdptr) { return {}; }
+    // ORCA: count instances, not objects — a single object with multiple instances can still self-conflict.
+    if (objs.empty() && !wtdptr) { return {}; }
+    size_t total_instances = 0;
+    for (auto obj : objs) total_instances += obj->instances().size();
+    if (total_instances <= 1 && !wtdptr) return {};
+
     LinesBucketQueue conflictQueue;
 
     if (wtdptr.has_value()) { // wipe tower at 0 by default
-        //auto            wtpaths = wtdptr.value()->getFakeExtrusionPathsFromWipeTower();
         ExtrusionLayers wtels = wtdptr.value()->getTrueExtrusionLayersFromWipeTower();
-        //wtels.type = ExtrusionLayersType::WIPE_TOWER;
-        //for (int i = 0; i < wtpaths.size(); ++i) { // assume that wipe tower always has same height
-        //    ExtrusionLayer el;
-        //    el.paths    = wtpaths[i];
-        //    el.bottom_z = wtpaths[i].front().height * (float) i;
-        //    el.layer    = nullptr;
-        //    wtels.push_back(el);
-        //}
         conflictQueue.emplace_back_bucket(std::move(wtels), wtdptr.value(), {wtdptr.value()->plate_origin.x(), wtdptr.value()->plate_origin.y()});
     }
+    // ORCA: emit one bucket pair per PrintInstance so the conflict checker can detect collisions between
+    // different instances of the same object (previously they shared an ID and were skipped as "same object").
     for (PrintObject *obj : objs) {
         auto layers = getAllLayersExtrusionPathsFromObject(obj);
         // Every instance prints these paths at its own position, so each one gets its own buckets and is told apart by
@@ -276,6 +274,8 @@ ConflictResultOpt ConflictChecker::find_inter_of_lines_in_diff_objs(PrintObjectP
         const void *ptr1           = conflict[0].first._obj1;
         const void *ptr2           = conflict[0].first._obj2;
         float       conflictPrintZ = conflict[0].second;
+        // ORCA: bucket IDs are now PrintInstance*; recover PrintObject* for the result so existing
+        // ConflictResult consumers (which reinterpret_cast _obj1/_obj2 to PrintObject*) keep working.
         if (wtdptr.has_value()) {
             const FakeWipeTower *wtdp = wtdptr.value();
             if (ptr1 == wtdp || ptr2 == wtdp) {
