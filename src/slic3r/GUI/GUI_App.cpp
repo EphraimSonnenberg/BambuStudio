@@ -1299,6 +1299,17 @@ void GUI_App::run_deferred_gl_init()
         // (otherwise the 3D view stays blank, seen with EGL on native Wayland).
         gl->enable_render(true);
         gl->set_as_dirty();
+#ifdef __linux__
+        // Orca: Wayland/EGL may not have committed the GL surface yet. Retry the deferred init
+        // shortly instead of leaving the GL function pointers unloaded until something touches
+        // them (the first Preview focus crashed in Camera::apply_viewport). Bounded to ~2 s.
+        if (m_home_gl_retries < 20) {
+            ++m_home_gl_retries;
+            m_home_gl_init_ran = false;
+            m_home_gl_wait     = HomeGlWait::WaitPresent;
+            m_home_gl_timer.StartOnce(100);
+        }
+#endif
     }
 
     if (is_editor()) {
@@ -1310,7 +1321,10 @@ void GUI_App::run_deferred_gl_init()
         perf_mark("startup.post_init.thaw");
     }
     mainframe->Update();
-    plater_->trigger_restore_project(1);
+    if (!m_home_gl_restore_triggered) {
+        m_home_gl_restore_triggered = true;
+        plater_->trigger_restore_project(1);
+    }
     perf_mark("startup.post_init.gl_deferred_done");
 }
 

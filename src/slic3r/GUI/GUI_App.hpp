@@ -289,6 +289,8 @@ private:
     HomeGlWait      m_home_gl_wait{ HomeGlWait::Idle };
     bool            m_home_gl_slow_bootup{ false };
     bool            m_home_gl_init_ran{ false };
+    int             m_home_gl_retries{ 0 };            // Linux: deferred GL init retries while the surface is not mapped
+    bool            m_home_gl_restore_triggered{ false };
     wxTimer         m_home_gl_timer;
     void            begin_home_gl_wait(bool slow_bootup);
     void            on_home_shell_painted();
