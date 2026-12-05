@@ -853,6 +853,13 @@ wxGLCanvas* OpenGLManager::create_wxglcanvas(wxWindow& parent, EMSAAType msaa_ty
         0
     };
 
+#if defined(__WXGTK__)
+    // Wayland composites the canvas' EGL subsurface using its alpha channel (X11 ignores it),
+    // so any pixel left with alpha < 1 shows the window behind it. Ask for an opaque surface.
+    if (Slic3r::GUI::is_running_on_wayland())
+        attribList[9] = 0; // WX_GL_MIN_ALPHA value
+#endif
+
     if (s_multisample == EMultisampleState::Unknown) {
         detect_multisample(attribList);
 //        // debug output

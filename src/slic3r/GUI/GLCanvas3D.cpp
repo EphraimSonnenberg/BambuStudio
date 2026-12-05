@@ -79,6 +79,40 @@
 
 #include <boost/algorithm/string/predicate.hpp>
 
+#if defined(__WXGTK__) && defined(wxHAS_EGL)
+#include <EGL/egl.h>
+#endif
+
+namespace {
+// Wayland fork: opt-in render diagnostics (BAMBU_STUDIO_GL_DEBUG=1), rate limited.
+bool gl_debug_enabled()
+{
+    static const bool enabled = [] {
+        const char *v = std::getenv("BAMBU_STUDIO_GL_DEBUG");
+        return v != nullptr && *v != '\0' && *v != '0';
+    }();
+    return enabled;
+}
+
+void gl_debug_log(const void *canvas, const char *what, int value = 0)
+{
+    if (!gl_debug_enabled())
+        return;
+    static std::map<std::string, unsigned> counts;
+    unsigned &n = counts[what];
+    ++n;
+    if (n > 30 && n % 200 != 0)
+        return;
+    std::string extra;
+#if defined(__WXGTK__) && defined(wxHAS_EGL)
+    extra = (boost::format(" egl_ctx=%1% egl_draw=%2% egl_err=0x%3$x")
+             % eglGetCurrentContext() % eglGetCurrentSurface(EGL_DRAW) % eglGetError()).str();
+#endif
+    BOOST_LOG_TRIVIAL(warning) << "[gl-debug] canvas=" << canvas << " " << what << " value=" << value
+                               << " count=" << n << extra;
+}
+} // namespace
+
 #include <iostream>
 #include <float.h>
 #include <algorithm>
@@ -2990,15 +3024,30 @@ void GLCanvas3D::render(bool only_init)
         return;
 
     //BBS: add enable_render
-    if (!m_enable_render)
+    if (!m_enable_render) {
+        gl_debug_log(this, "render: skipped, render disabled");
         return;
+    }
 
     // ensures this canvas is current and initialized
-    if (!_is_shown_on_screen() || !_set_current(true) || !wxGetApp().init_opengl())
+    if (!_is_shown_on_screen()) {
+        gl_debug_log(this, "render: skipped, not shown on screen");
         return;
+    }
+    if (!_set_current(true)) {
+        gl_debug_log(this, "render: skipped, SetCurrent failed");
+        return;
+    }
+    if (!wxGetApp().init_opengl()) {
+        gl_debug_log(this, "render: skipped, init_opengl failed");
+        return;
+    }
 
-    if (!is_initialized() && !init())
+    if (!is_initialized() && !init()) {
+        gl_debug_log(this, "render: skipped, canvas init failed");
         return;
+    }
+    gl_debug_log(this, "render: begin", int(m_canvas_type));
     if (m_canvas_type == ECanvasType::CanvasView3D  && m_gizmos.get_current_type() == GLGizmosManager::Undefined) {
         enable_return_toolbar(false);
     }
@@ -3011,6 +3060,7 @@ void GLCanvas3D::render(bool only_init)
     if (! m_bed.build_volume().valid()) {
         // this happens at startup when no data is still saved under <>\AppData\Roaming\Slic3rPE
         post_event(SimpleEvent(EVT_GLCANVAS_UPDATE_BED_SHAPE));
+        gl_debug_log(this, "render: skipped, bed shape invalid");
         return;
     }
 
@@ -3360,7 +3410,10 @@ void GLCanvas3D::render(bool only_init)
 
     ogl_manager.unbind_vao();
     ogl_manager.clear_dirty();
-    m_canvas->SwapBuffers();
+    {
+        const bool swapped = m_canvas->SwapBuffers();
+        gl_debug_log(this, swapped ? "render: swapped" : "render: SwapBuffers returned false", int(::glGetError()));
+    }
 
     for (const auto& cb : m_frame_callback_list) {
         cb();

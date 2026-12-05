@@ -2706,6 +2706,12 @@ static LogEncOptions s_get_log_enc_opts()
 {
     LogEncOptions enc_options;
 
+    // Wayland fork: allow plain-text studio logs for local debugging, opt-in only.
+    if (const char *plain = std::getenv("BAMBU_STUDIO_PLAIN_LOG"); plain != nullptr && *plain != '\0' && *plain != '0') {
+        enc_options.enc_type = LogEncOptions::LOG_ENC_NONE;
+        return enc_options;
+    }
+
 #if BBL_RELEASE_TO_PUBLIC
     std::string region_str;
     if (wxGetApp().app_config && !wxGetApp().app_config->get("region").empty()) {
