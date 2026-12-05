@@ -79,6 +79,13 @@ jobs:
           BACKEND: wayland
         run: bash .github/scripts/wayland_smoketest.sh "$(find artifact -name '*.AppImage' | head -1)" "${{ steps.pick.outputs.seconds }}"
 
+      - name: Run native Wayland, output scale 2
+        if: always()
+        env:
+          BACKEND: wayland
+          SCALE: '2'
+        run: bash .github/scripts/wayland_smoketest.sh "$(find artifact -name '*.AppImage' | head -1)" "${{ steps.pick.outputs.seconds }}"
+
       - name: Run XWayland
         if: always()
         env:

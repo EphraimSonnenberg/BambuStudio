@@ -6,7 +6,8 @@ set -u
 APP="$(realpath "$1")"
 SECS="${2:-90}"
 BACKEND="${BACKEND:-wayland}"
-WORK="$RUNNER_TEMP/smoke-$BACKEND"
+SCALE="${SCALE:-1}"
+WORK="$RUNNER_TEMP/smoke-$BACKEND-$SCALE"
 rm -rf "$WORK"; mkdir -p "$WORK"; cd "$WORK"
 
 export HOME="$WORK/home"
@@ -40,7 +41,7 @@ cat > "$HOME/.config/BambuStudio/BambuStudio.conf" <<'EOF'
 }
 EOF
 
-WESTON_ARGS=(--backend=headless --renderer=pixman --width=1600 --height=1000 --socket=wl-smoke --debug --idle-time=0)
+WESTON_ARGS=(--backend=headless --renderer=pixman --width=$((1600 * SCALE)) --height=$((1000 * SCALE)) --scale="$SCALE" --socket=wl-smoke --debug --idle-time=0)
 [ "$BACKEND" = x11 ] && WESTON_ARGS+=(--xwayland)
 weston "${WESTON_ARGS[@]}" > weston.log 2>&1 &
 WESTON_PID=$!
@@ -55,7 +56,7 @@ if [ "$BACKEND" = x11 ]; then
     APP_ENV+=(DISPLAY=:0)
 fi
 
-echo "=== starting app ($BACKEND) ==="
+echo "=== starting app ($BACKEND, scale $SCALE) ==="
 # Open a model so the app goes straight to the 3D (Prepare) view.
 MODEL="$GITHUB_WORKSPACE/resources/model/Bambu_Cube.stl"
 env "${APP_ENV[@]}" "$APP" "$MODEL" > app.log 2>&1 &
