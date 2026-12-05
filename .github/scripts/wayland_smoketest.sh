@@ -11,6 +11,8 @@ rm -rf "$WORK"; mkdir -p "$WORK"; cd "$WORK"
 
 export HOME="$WORK/home"
 export XDG_RUNTIME_DIR="$WORK/run"
+# GitHub runners preset these; point them into the throwaway home.
+export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache"
 mkdir -p "$HOME/.config/BambuStudio" "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
 
 # Minimal config so the first-run wizard is skipped and a printer is installed.
@@ -54,7 +56,9 @@ if [ "$BACKEND" = x11 ]; then
 fi
 
 echo "=== starting app ($BACKEND) ==="
-env "${APP_ENV[@]}" "$APP" > app.log 2>&1 &
+# Open a model so the app goes straight to the 3D (Prepare) view.
+MODEL="$GITHUB_WORKSPACE/resources/model/Bambu_Cube.stl"
+env "${APP_ENV[@]}" "$APP" "$MODEL" > app.log 2>&1 &
 APP_PID=$!
 sleep "$SECS"
 
