@@ -44,10 +44,9 @@ export LD_LIBRARY_PATH="\$DIR/bin"
 # 1) BambuStudio will segfault on systems where locale info is not as expected (i.e. Holo-ISO arch-based distro)
 export LC_ALL=C
 
-# Default to XWayland to work around the wxGTK 3.3 nested wxPopupTransientWindow
-# issue on native Wayland (filament Custom/Bambu submenus get auto-dismissed).
-# Launch with GDK_BACKEND=wayland to run natively (sharp text with fractional scaling).
-export GDK_BACKEND=\${GDK_BACKEND:-x11}
+# Runs natively on Wayland by default (GTK picks Wayland when available): sharp text
+# with fractional scaling. Known issue: nested filament submenus (Custom/Bambu) may
+# close by themselves on native Wayland. Launch with GDK_BACKEND=x11 to use XWayland.
 
 exec "\$DIR/bin/@SLIC3R_APP_CMD@" "\$@"
 EOF
