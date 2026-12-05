@@ -1761,6 +1761,19 @@ int CLI::run(int argc, char **argv)
         }
     }
 
+    // Native Wayland: stop GTK from compositing the main window with its own GL
+    // context (it switches to that as soon as e.g. WebKit asks for GL). That GDK
+    // context competes with the wxGLCanvas EGL context and leaves the 3D view blank.
+    // GDK then paints with cairo/shm, as on X11; wxGLCanvas still uses EGL.
+    // Respect an explicit GDK_GL from the user.
+    {
+        const char* wayland_env_gl = ::getenv("WAYLAND_DISPLAY");
+        const char* backend_env_gl = ::getenv("GDK_BACKEND");
+        const bool  forced_x11     = backend_env_gl && std::string(backend_env_gl).rfind("x11", 0) == 0;
+        if (wayland_env_gl && *wayland_env_gl && !forced_x11)
+            ::setenv("GDK_GL", "disable", /* replace */ false);
+    }
+
     // XInitThreads is needed before GStreamer may use Xlib. On native
     // Wayland without DISPLAY, GStreamer uses waylandsink (no Xlib).
     #if __has_include(<X11/Xlib.h>)
