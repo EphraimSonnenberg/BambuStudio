@@ -1657,6 +1657,12 @@ GLCanvas3D::GLCanvas3D(wxGLCanvas* canvas, Bed3D &bed)
     }
     m_timer_set_color.Bind(wxEVT_TIMER, &GLCanvas3D::on_set_color_timer, this);
     m_render_fallback_timer.Bind(wxEVT_TIMER, &GLCanvas3D::on_render_fallback_timer, this);
+    m_swap_retry_timer.Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+        if (m_initialized && m_canvas != nullptr && m_canvas->IsShownOnScreen()) {
+            m_dirty = true;
+            render();
+        }
+    });
     load_arrange_settings();
 
     m_selection.set_volumes(&m_volumes.volumes);
@@ -3413,6 +3419,16 @@ void GLCanvas3D::render(bool only_init)
     {
         const bool swapped = m_canvas->SwapBuffers();
         gl_debug_log(this, swapped ? "render: swapped" : "render: SwapBuffers returned false", int(::glGetError()));
+        if (swapped) {
+            m_swap_retry_count = 0;
+        } else if (m_canvas->IsShownOnScreen() && m_swap_retry_count < 100) {
+            // The frame was dropped (on Wayland: canvas surface not ready yet). Keep the
+            // canvas dirty and try again soon; capped so a hidden window cannot spin.
+            ++m_swap_retry_count;
+            m_dirty = true;
+            if (!m_swap_retry_timer.IsRunning())
+                m_swap_retry_timer.StartOnce(30);
+        }
     }
 
     for (const auto& cb : m_frame_callback_list) {

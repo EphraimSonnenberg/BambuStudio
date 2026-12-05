@@ -663,6 +663,10 @@ private:
     // starved (see _ensure_render_fallback_running / on_render_fallback_timer).
     wxTimer m_render_fallback_timer;
     int     m_render_fallback_quiet_ticks{ 0 };
+    // Wayland: SwapBuffers() drops frames until the canvas' subsurface is ready.
+    // Retry a dropped frame shortly instead of waiting for the next UI event.
+    wxTimer m_swap_retry_timer;
+    int     m_swap_retry_count{ 0 };
 
     Selection m_selection;
     const DynamicPrintConfig* m_config;
