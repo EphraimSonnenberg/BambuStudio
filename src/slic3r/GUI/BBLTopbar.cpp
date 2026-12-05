@@ -14,6 +14,10 @@
 #include "ReleaseNote.hpp"
 #include "libslic3r/Log.hpp"
 
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
+
 #define TOPBAR_ICON_SIZE  18
 
 using namespace Slic3r;
@@ -691,6 +695,23 @@ void BBLTopbar::OnMouseLeftDown(wxMouseEvent& event)
         ::PostMessage((HWND) m_frame->GetHandle(), WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(mouse_pos.x, mouse_pos.y));
         return;
 #endif //  __WXMSW__
+#ifdef __WXGTK__
+        // Let the window manager / compositor move the window. Moving it ourselves
+        // with wxFrame::Move() does nothing on Wayland (clients can't position
+        // their toplevels), and this is also the proper way on X11.
+        ReleaseMouse();
+        GdkEvent *gdk_ev = gtk_get_current_event();
+        gdouble   root_x = mouse_pos.x, root_y = mouse_pos.y;
+        guint32   ev_time = GDK_CURRENT_TIME;
+        if (gdk_ev) {
+            gdk_event_get_root_coords(gdk_ev, &root_x, &root_y);
+            ev_time = gdk_event_get_time(gdk_ev);
+        }
+        gtk_window_begin_move_drag(GTK_WINDOW(m_frame->GetHandle()), 1, int(root_x), int(root_y), ev_time);
+        if (gdk_ev)
+            gdk_event_free(gdk_ev);
+        return;
+#endif // __WXGTK__
     }
 
     event.Skip();
