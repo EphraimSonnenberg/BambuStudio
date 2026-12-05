@@ -7771,7 +7771,11 @@ bool GUI_App::load_language(wxString language, bool initial)
 #endif
 
     if (! wxLocale::IsAvailable(language_info->Language)&&initial) {
+        // Fall back to an English locale the system actually has: many distros
+        // (e.g. Arch) only generate en_US, so don't insist on en_GB.
         language_info = wxLocale::GetLanguageInfo(wxLANGUAGE_ENGLISH_UK);
+        if (! wxLocale::IsAvailable(language_info->Language) && wxLocale::IsAvailable(wxLANGUAGE_ENGLISH_US))
+            language_info = wxLocale::GetLanguageInfo(wxLANGUAGE_ENGLISH_US);
         language_dict = wxLanguage(language_info->Language);
         app_config->set("language", language_info->CanonicalName.ToUTF8().data());
     }
@@ -7823,6 +7827,8 @@ bool GUI_App::load_language(wxString language, bool initial)
 			std::exit(EXIT_FAILURE);
         else {
             language_info = wxLocale::GetLanguageInfo(wxLANGUAGE_ENGLISH_UK);
+            if (! wxLocale::IsAvailable(language_info->Language) && wxLocale::IsAvailable(wxLANGUAGE_ENGLISH_US))
+                language_info = wxLocale::GetLanguageInfo(wxLANGUAGE_ENGLISH_US);
             language_dict = wxLanguage(language_info->Language);
             app_config->set("language", language_info->CanonicalName.ToUTF8().data());
             return false;

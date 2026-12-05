@@ -637,7 +637,8 @@ wxString get_printer_short_display_name(const wxString &full_name)
 void RemoveButtonBorder(wxWindow* win)
 {
     GtkWidget* widget = win->GetHandle();
-    if (!widget) return;
+    // Some wx controls have no real GtkWidget behind them (or not yet).
+    if (!widget || !GTK_IS_WIDGET(widget)) return;
 
     GtkCssProvider* provider = gtk_css_provider_new();
     const char* css =
