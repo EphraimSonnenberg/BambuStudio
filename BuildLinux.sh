@@ -209,7 +209,7 @@ then
         ${BUILD_ARGS}
     echo "done"
     echo "Building BambuStudio ..."
-    cmake --build build --target BambuStudio
+    cmake --build build --target BambuStudio -- -k 0  # keep going so one run reports every compile error
     echo "done"
 fi
 
