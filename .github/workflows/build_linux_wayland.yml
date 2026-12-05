@@ -1,0 +1,35 @@
+name: Build Linux (Wayland fork)
+
+# Linux-only build of this branch: wxWidgets 3.3.2 + native Wayland + GLAD2 on top of
+# upstream v2.9.2. Reuses the upstream cache -> deps -> AppImage workflow chain.
+on:
+  push:
+    branches:
+      - wayland-wx3.3-v2.9.2
+    paths:
+      - 'deps/**'
+      - 'src/**'
+      - '**/CMakeLists.txt'
+      - 'version.inc'
+      - 'resources/**'
+      - 'BuildLinux.sh'
+      - '.github/workflows/build_*.yml'
+  workflow_dispatch:
+    inputs:
+      build-deps-only:
+        description: 'Only build dependencies (bypasses caching)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Ubuntu 24.04
+    uses: ./.github/workflows/build_check_cache.yml
+    with:
+      os: ubuntu-24.04
+      build-deps-only: ${{ inputs.build-deps-only || false }}
+    secrets: inherit

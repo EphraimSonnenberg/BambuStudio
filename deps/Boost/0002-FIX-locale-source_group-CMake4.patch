@@ -1,0 +1,14 @@
+--- a/libs/locale/CMakeLists.txt	2026-12-04 20:19:02.454645850 -0600
++++ b/libs/locale/CMakeLists.txt	2026-12-04 20:19:02.454682660 -0600
+@@ -227,9 +227,8 @@
+ list(FILTER sources_src INCLUDE REGEX "^src/")
+ set(sources_inc ${sources})
+ list(FILTER sources_inc EXCLUDE REGEX "^src/")
+-source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}/src/boost/locale" PREFIX "sources" FILES ${sources_src})
+-source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}/include/boost/locale" PREFIX "headers" FILES ${sources_inc})
+-source_group("headers" FILES "include/boost/locale.hpp")
++# IDE-only source grouping; CMake 4 rejects include/boost/locale.hpp under the
++# include/boost/locale TREE root, so it is skipped.
+ 
+ message(STATUS "Boost.Locale: "
+   "iconv ${BOOST_LOCALE_ENABLE_ICONV}, "
