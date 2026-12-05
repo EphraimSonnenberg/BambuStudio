@@ -46,7 +46,8 @@ sleep 3
 export WAYLAND_DISPLAY=wl-smoke
 
 APP_ENV=(GDK_BACKEND="$BACKEND" LIBGL_ALWAYS_SOFTWARE=1 MESA_DEBUG=1 mesa_glthread=false
-         BAMBU_STUDIO_PLAIN_LOG=1 BAMBU_STUDIO_GL_DEBUG=1 APPIMAGE_EXTRACT_AND_RUN=1 NO_CLEANUP=1)
+         BAMBU_STUDIO_PLAIN_LOG=1 BAMBU_STUDIO_GL_DEBUG=1 APPIMAGE_EXTRACT_AND_RUN=1 NO_CLEANUP=1
+         SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt)
 if [ "$BACKEND" = x11 ]; then
     # Weston starts Xwayland on demand on the first free display.
     APP_ENV+=(DISPLAY=:0)
@@ -75,6 +76,7 @@ echo "::endgroup::"
 echo "::group::studio log, GL related ($BACKEND)"
 LOG=$(ls -t "$HOME"/.config/BambuStudio/log/studio_*.log* 2>/dev/null | head -1)
 echo "log file: $LOG"
+ls -la "$HOME/.config/BambuStudio" "$HOME/.config/BambuStudio/log" 2>&1 | head -40
 if [ -n "$LOG" ]; then
     grep -a -iE 'gl-debug|opengl|glad|shader|egl|framebuffer|render|canvas|error|fail|wizard|post_init|startup\.' "$LOG" \
         | cut -c1-400 | head -400

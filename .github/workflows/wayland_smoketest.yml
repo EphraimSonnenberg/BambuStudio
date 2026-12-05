@@ -48,7 +48,7 @@ jobs:
         id: pick
         run: |
           RUN_ID="${{ inputs.run_id }}"
-          [ -z "$RUN_ID" ] && RUN_ID=$(tr -dc '0-9' < .github/smoketest-run-id)
+          [ -z "$RUN_ID" ] && RUN_ID=$(head -1 .github/smoketest-run-id | tr -dc '0-9')
           SECS="${{ inputs.seconds }}"
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "seconds=${SECS:-90}" >> "$GITHUB_OUTPUT"
