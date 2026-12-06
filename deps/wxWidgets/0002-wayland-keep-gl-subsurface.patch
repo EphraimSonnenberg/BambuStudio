@@ -1,0 +1,122 @@
+diff --git a/include/wx/unix/private/glegl.h b/include/wx/unix/private/glegl.h
+index ea0edb6..066792a 100644
+--- a/include/wx/unix/private/glegl.h
++++ b/include/wx/unix/private/glegl.h
+@@ -73,6 +73,7 @@ public:
+ 
+     void CreateWaylandSubsurface();
+     void DestroyWaylandSubsurface();
++    void HideWaylandSubsurface();
+ 
+     EGLConfig GetEGLConfig() const { return m_config; }
+     EGLDisplay GetEGLDisplay() const { return m_display; }
+@@ -118,6 +119,8 @@ private:
+     wl_surface *m_wlSurface = nullptr;
+     wl_region *m_wlRegion = nullptr;
+     wl_subsurface *m_wlSubsurface = nullptr;
++    wl_surface *m_wlParentSurface = nullptr;
++    bool m_wlHidden = false;
+ 
+     bool m_readyToDraw = false;
+ 
+diff --git a/src/unix/glegl.cpp b/src/unix/glegl.cpp
+index 01ec76d..8b10723 100644
+--- a/src/unix/glegl.cpp
++++ b/src/unix/glegl.cpp
+@@ -440,7 +440,7 @@ void wxGLCanvasEGL::OnWLFrameCallback()
+ 
+ void wxGLCanvasEGL::UpdateSubsurfacePosition()
+ {
+-    if ( !m_wlSubsurface )
++    if ( !m_wlSubsurface || m_wlHidden )
+     {
+         // In some circumstances such as when reparenting a canvas between two hidden
+         // toplevel windows, GTK will call size-allocate before mapping the canvas
+@@ -513,9 +513,18 @@ static gboolean gtk_glcanvas_map_callback(GtkWidget *, GdkEventAny *, wxGLCanvas
+     return FALSE;
+ }
+ 
+-static void gtk_glcanvas_unmap_callback(GtkWidget *, wxGLCanvasEGL *win)
++static void gtk_glcanvas_unmap_callback(GtkWidget *widget, wxGLCanvasEGL *win)
+ {
+-    win->DestroyWaylandSubsurface();
++    // When only the canvas is hidden (e.g. its notebook page was switched
++    // away) while its toplevel stays visible, keep the subsurface and its
++    // last frame, just move it out of sight. Showing it again is then
++    // immediate instead of blank until a new frame has been drawn.
++    GtkWidget *toplevel = gtk_widget_get_toplevel(widget);
++    if ( toplevel && gtk_widget_is_toplevel(toplevel) &&
++         gtk_widget_get_visible(toplevel) && gtk_widget_get_mapped(toplevel) )
++        win->HideWaylandSubsurface();
++    else
++        win->DestroyWaylandSubsurface();
+ }
+ 
+ static void gtk_glcanvas_size_callback(GtkWidget *widget,
+@@ -720,7 +729,7 @@ void wxGLCanvasEGL::CreateWaylandSubsurface()
+     // Not ignoring either of the two scenarios will likely cause the subsurface
+     // to be created twice, leading to a crash due to a Wayland protocol error
+     // See https://github.com/wxWidgets/wxWidgets/issues/23961
+-    if ( !gtk_widget_get_mapped(m_canvas->m_widget) || m_wlSubsurface )
++    if ( !gtk_widget_get_mapped(m_canvas->m_widget) )
+     {
+         return;
+     }
+@@ -728,11 +737,31 @@ void wxGLCanvasEGL::CreateWaylandSubsurface()
+     GdkWindow *window = m_canvas->GTKGetDrawingWindow();
+     struct wl_surface *surface = gdk_wayland_window_get_wl_surface(window);
+ 
++    if ( m_wlSubsurface )
++    {
++        if ( surface == m_wlParentSurface )
++        {
++            if ( m_wlHidden )
++            {
++                // Shown again after HideWaylandSubsurface(): put it back.
++                m_wlHidden = false;
++                UpdateSubsurfacePosition();
++                gtk_widget_queue_draw(m_canvas->m_wxwindow);
++            }
++            return;
++        }
++
++        // Moved to another toplevel surface: recreate the subsurface.
++        DestroyWaylandSubsurface();
++    }
++
+     m_wlSubsurface = wl_subcompositor_get_subsurface(m_wlSubcompositor,
+                                                      m_wlSurface,
+                                                      surface);
+     wxCHECK_RET( m_wlSubsurface, "Unable to get EGL subsurface" );
+ 
++    m_wlParentSurface = surface;
++    m_wlHidden = false;
+     wl_subsurface_set_desync(m_wlSubsurface);
+     UpdateSubsurfacePosition();
+     m_wlFrameCallbackHandler = wl_surface_frame(surface);
+@@ -746,10 +775,25 @@ void wxGLCanvasEGL::DestroyWaylandSubsurface()
+ #ifdef GDK_WINDOWING_WAYLAND
+     g_clear_pointer(&m_wlSubsurface, wl_subsurface_destroy);
+     g_clear_pointer(&m_wlFrameCallbackHandler, wl_callback_destroy);
++    m_wlParentSurface = nullptr;
++    m_wlHidden = false;
+     m_readyToDraw = false;
+ #endif
+ }
+ 
++void wxGLCanvasEGL::HideWaylandSubsurface()
++{
++#ifdef GDK_WINDOWING_WAYLAND
++    if ( !m_wlSubsurface || m_wlHidden )
++        return;
++
++    // The position is applied on the parent surface's next commit, which GTK
++    // does when it redraws the area the canvas just stopped covering.
++    m_wlHidden = true;
++    wl_subsurface_set_position(m_wlSubsurface, -100000, -100000);
++#endif
++}
++
+ // ----------------------------------------------------------------------------
+ // working with GL attributes
+ // ----------------------------------------------------------------------------
