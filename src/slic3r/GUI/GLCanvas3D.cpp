@@ -3149,6 +3149,7 @@ void GLCanvas3D::render(bool only_init)
         static_cast<float>(cnv_size.get_height()));
 
     wxGetApp().imgui()->new_frame();
+    gl_debug_log(this, "render: t new_frame done", 0);
 
     if (m_picking_enabled) {
         if (m_rectangle_selection.is_dragging())
@@ -3283,6 +3284,7 @@ void GLCanvas3D::render(bool only_init)
     _render_selection_sidebar_hints();
     _render_current_gizmo();
 
+    gl_debug_log(this, "render: t scene done", 0);
     _rebuild_postprocessing_pipeline(p_ogl_manager, write_to_framebuffer_name, OpenGLManager::s_back_frame, viewport[2], viewport[3]);
 
 #if ENABLE_RENDER_PICKING_PASS
@@ -3295,6 +3297,7 @@ void GLCanvas3D::render(bool only_init)
     if (m_picking_enabled && m_rectangle_selection.is_dragging())
         m_rectangle_selection.render(*this);
 
+    gl_debug_log(this, "render: t postproc done", 0);
     // draw overlays
     _render_overlays();
 
@@ -3408,6 +3411,7 @@ void GLCanvas3D::render(bool only_init)
         wxGetApp().plater()->get_dailytips()->render(cnv_size.get_width(), cnv_size.get_height());
     }
 
+    gl_debug_log(this, "render: t overlays done", 0);
     wxGetApp().imgui()->render();
 
     if (m_assembly_steps) {
