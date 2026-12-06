@@ -60,6 +60,9 @@
 #include <glad/gl.h>
 
 #include <wx/glcanvas.h>
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
 #include <wx/bitmap.h>
 #include <wx/dcmemory.h>
 #include <wx/image.h>
@@ -195,10 +198,6 @@ BoundingBoxf3                               GLCanvas3D::s_bvh_primary_bounds;
 double                                      GLCanvas3D::s_expand_bvh_box_dist = 50.0;
 BoundingBoxf3                               GLCanvas3D::s_bvh_expanded_bounds;
 BoundingBoxf3                               GLCanvas3D::s_first_primary_bounds;
-
-#ifdef __WXGTK__
-#include <gtk/gtk.h>
-#endif
 
 #ifdef __WXGTK3__
 // wxGTK3 seems to simulate OSX behavior in regard to HiDPI scaling support.
