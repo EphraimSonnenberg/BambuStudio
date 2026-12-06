@@ -196,6 +196,10 @@ double                                      GLCanvas3D::s_expand_bvh_box_dist = 
 BoundingBoxf3                               GLCanvas3D::s_bvh_expanded_bounds;
 BoundingBoxf3                               GLCanvas3D::s_first_primary_bounds;
 
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
+
 #ifdef __WXGTK3__
 // wxGTK3 seems to simulate OSX behavior in regard to HiDPI scaling support.
 RetinaHelper::RetinaHelper(wxWindow* window) : m_window(window), m_self(nullptr) {}
@@ -3417,6 +3421,7 @@ void GLCanvas3D::render(bool only_init)
     ogl_manager.unbind_vao();
     ogl_manager.clear_dirty();
     {
+        gl_debug_log(this, "render: pre-swap", 0);
         const bool swapped = m_canvas->SwapBuffers();
         gl_debug_log(this, swapped ? "render: swapped" : "render: SwapBuffers returned false", int(::glGetError()));
         if (swapped) {
@@ -3426,6 +3431,14 @@ void GLCanvas3D::render(bool only_init)
             // canvas dirty and try again soon; capped so a hidden window cannot spin.
             ++m_swap_retry_count;
             m_dirty = true;
+#ifdef __WXGTK__
+            // On Wayland the EGL subsurface only becomes ready (and visible) after the
+            // parent surface commits a frame. Force the toplevel to repaint so that
+            // happens now instead of whenever something else redraws the window.
+            if (GtkWidget* w = m_canvas->GetHandle())
+                if (GtkWidget* top = gtk_widget_get_toplevel(w))
+                    gtk_widget_queue_draw(top);
+#endif
             if (!m_swap_retry_timer.IsRunning())
                 m_swap_retry_timer.StartOnce(30);
         }
